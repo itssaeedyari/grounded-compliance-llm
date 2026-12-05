@@ -136,6 +136,8 @@ if [[ $FROM != publish ]]; then
   esac
   used=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | sort -n | tail -1)
   (( used < 2000 )) || die "the GPU already holds ${used} MiB: stop what uses it first (the audit API: docker compose -f deploy/docker-compose.yml --profile gpu down; a leftover server: pkill -f 'vllm serve'; pkill llama-server)"
+  # Without this, training would start on the CPU and look hung.
+  "$PY" -c 'import torch; torch.zeros(1, device="cuda")' || die "PyTorch cannot use the GPU (error above): the usual cause is an NVIDIA driver older than 580, which this PyTorch build's CUDA 13 needs (nvidia-smi shows the driver version). See the runbook's troubleshooting table."
 fi
 log "$( (( SMOKE )) && echo "smoke run" || echo "full run"): repo $(git rev-parse --short HEAD 2>/dev/null || echo unknown), llama.cpp $(git -C "$LLAMA_CPP" rev-parse --short HEAD 2>/dev/null || echo unknown), artifacts in $ARTIFACTS"
 

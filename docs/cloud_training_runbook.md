@@ -9,7 +9,9 @@ the results and return the server. Written for a single NVIDIA H200 (141 GB) ser
 - Your own machine with this repository, `uv`, and your PCI DSS dataset built with `pci-dss-mcp-build` from your
   licensed copy of PCI DSS v4.0.1. Without it the PCI DSS lookup scenarios train abstention only.
 - A Hugging Face write token, for `--push-to-hub` only. The base model is ungated: downloading it needs no token.
-- SSH access to a GPU server running Ubuntu 22.04 or 24.04 with the NVIDIA driver installed (`nvidia-smi` works).
+- SSH access to a GPU server running Ubuntu 22.04 or 24.04, as a user with `sudo`. A plain image is enough: the
+  bootstrap in step 3 installs what is missing, the NVIDIA driver included. An image that already has the driver
+  needs version 580 or newer, because the PyTorch build in `uv.lock` uses CUDA 13.
 
 ## 1. On your machine: build and check the dataset
 
@@ -53,10 +55,19 @@ read -rs HF_TOKEN && export HF_TOKEN       # paste the token; it stays out of th
 ./scripts/cloud_bootstrap.sh
 ```
 
-The bootstrap checks the GPU (80 GB or more), disk (120 GB free) and RAM, installs system packages, creates the
-training environment (`.venv`, from `uv.lock`), builds flash-attn, creates a separate vLLM environment
-(`.venv-vllm`), builds llama.cpp with CUDA in `/opt/llama.cpp`, and downloads the base model. It is safe to re-run:
-finished steps are skipped. Expect 20 to 40 minutes, most of it the flash-attn and llama.cpp builds.
+Each step checks what the server already has, logs `present: ...` or `installing: ...`, and installs only what is
+missing. It is safe to run again.
+
+| Step | Checks | Installs when missing |
+|---|---|---|
+| 1 | Free disk (120 GB) and RAM | Nothing: it stops when the disk is too small |
+| 2 | `nvidia-smi`, driver 580 or newer, GPU memory (80 GB) | The driver, `nvidia-driver-580-server` with Ubuntu's `ubuntu-drivers`. It then stops: run `sudo reboot` and the bootstrap again |
+| 3 | System packages, the CUDA compiler (`nvcc`) | The missing packages; the CUDA 13.0 toolkit from NVIDIA's apt repository (a 3.5 GB download) |
+| 4 | `uv`, `.venv` against `uv.lock`, PyTorch on the GPU, flash-attn, `.venv-vllm` | `uv`; the packages `uv.lock` lists; flash-attn, built from source; vLLM in its own environment, because it pins its own PyTorch |
+| 5 | llama.cpp built with CUDA in `/opt/llama.cpp` | llama.cpp, cloned and built |
+| 6 | The base model in the Hugging Face cache | The files not yet downloaded |
+
+On a plain image, expect 30 to 60 minutes plus one reboot, most of it the flash-attn and llama.cpp builds.
 
 ## 4. Run the pipeline
 
@@ -172,6 +183,9 @@ bootstrap. Training then works, but the evaluation and AWQ steps get slower.
 
 | Symptom | Fix |
 |---|---|
+| `driver installed. It loads at boot` | Expected on a plain image: `sudo reboot`, then run the bootstrap again. |
+| `nvidia-smi cannot reach the driver` or `Driver/library version mismatch` | A driver was installed or upgraded and the old one is still loaded: `sudo reboot`. |
+| `driver ... is older than 580` or `PyTorch cannot use the GPU` | Install the newer driver and reboot: `sudo apt-get install -y ubuntu-drivers-common && sudo ubuntu-drivers install --gpgpu nvidia:580-server && sudo apt-get install -y nvidia-utils-580-server`. |
 | CUDA out of memory in training | It shows in the first step, so the smoke run finds it. Halve `per_device_train_batch_size` and double `gradient_accumulation_steps`, and keep `gradient_checkpointing: true`. Run `--smoke` again, or resume the full run with `--from train`. |
 | `flash-attn did not install` warning | Training falls back to PyTorch SDPA attention. It is slower, not wrong. |
 | `the server was not ready after 15 minutes` | Read the model server's log in `artifacts/logs/`. |
@@ -184,10 +198,13 @@ bootstrap. Training then works, but the evaluation and AWQ steps get slower.
 
 ## Slow or blocked networks
 
-The bootstrap and the pipeline download from github.com, pypi.org, astral.sh and huggingface.co. From some regions and providers these are throttled or blocked, and Hugging Face and NVIDIA restrict access
-from sanctioned countries. If downloads fail:
+The bootstrap and the pipeline download from github.com, pypi.org, astral.sh and huggingface.co, and the bootstrap
+gets the CUDA toolkit from developer.download.nvidia.com when the image has none. From some regions and providers
+these are throttled or blocked, and Hugging Face and NVIDIA restrict access from sanctioned countries. If downloads
+fail:
 
-- Set `HTTPS_PROXY` (and `HTTP_PROXY`) before the bootstrap. Every download in it retries five times.
+- Set `HTTPS_PROXY` (and `HTTP_PROXY`) before the bootstrap. Every download in it retries five times, and it passes
+  the proxy to apt, which `sudo` would otherwise hide from it.
 - Set `HF_ENDPOINT` to a Hugging Face mirror and `UV_DEFAULT_INDEX` to a PyPI mirror you trust.
 - Or download on another machine and copy: `hf download mistralai/Mistral-7B-Instruct-v0.3 --exclude
   "consolidated.safetensors" "original/*"`, then copy `~/.cache/huggingface/hub` to the same path on the server.
