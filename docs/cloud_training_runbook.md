@@ -18,9 +18,15 @@ the results and return the server. Written for a single NVIDIA H200 (141 GB) ser
 The PCI DSS text stays on your machine. The training data holds PCI DSS requirement IDs only, and a test checks that
 no 8-word run of the standard's text appears in it.
 
+`pci-dss-mcp-build` writes a folder, not one file: `pci_dss_v4_0_1.json` and, next to it, `embeddings.npy`,
+`embeddings.meta.json` and `models/` (about 90 MB). The PCI DSS server's search reads all of them. Without the
+embedding files it falls back to keyword search, which returns different results from the ones the model trains on.
+Keep the whole folder together, outside the repository (here `~/pci-dss`), wherever the tools run.
+
 ```bash
-uv sync --extra dev --extra train                              # the dry run trains a tiny model: it needs torch
-export PCI_DSS_DATA_PATH=/path/to/pci_dss_v4_0_1.json
+uv sync --extra dev --extra serve --extra train                # the dry run trains a tiny model: it needs torch
+export PCI_DSS_DATA_PATH=~/pci-dss/pci_dss_v4_0_1.json
+uv run python -c 'from pci_dss_mcp.data_loader import load_dataset; print(load_dataset().engine.status)'   # must print hybrid (BM25 + ...), not lexical
 uv run python -m grounded_compliance.dataset_builder          # data/processed: 4,000 / 400 / 400, about 8 MB
 uv run pytest                                                  # includes the PCI DSS text check
 ./scripts/run_training_pipeline.sh --dry-run                   # every step on a tiny model, no GPU needed
@@ -35,12 +41,12 @@ uv run pytest                                                  # includes the PC
 rsync -avP --exclude .venv --exclude .venv-vllm --exclude artifacts --exclude dist ./ USER@SERVER:grounded-compliance-llm/
 ```
 
-The evaluation runs the tools live, so the PCI DSS lookup cases need your dataset on the server too. Copy it, keep it
-readable only by you, and delete it in step 7:
+The evaluation runs the tools live, so the PCI DSS lookup cases need your dataset on the server too, with its
+embedding files. Copy the whole folder, keep it readable only by you, and delete it in step 7:
 
 ```bash
-ssh USER@SERVER 'mkdir -m 700 -p ~/pci-dss'
-scp /path/to/pci_dss_v4_0_1.json USER@SERVER:pci-dss/
+scp -r ~/pci-dss USER@SERVER:
+ssh USER@SERVER 'chmod 700 ~/pci-dss'
 ```
 
 ## 3. Bootstrap the server

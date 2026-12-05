@@ -97,8 +97,10 @@ pip install "grounded-compliance-llm[serve] @ git+https://github.com/itssaeedyar
 ```
 
 For PCI DSS lookups, build the dataset from your licensed copy of the standard with `pci-dss-mcp-build` (part of
-`mcp-server-pci-dss-compliance-assistant`) and point `PCI_DSS_DATA_PATH` at it. Without it the PCI DSS lookups report
-that no dataset is installed, and the model says it has no evidence. The PCI DSS code scanners work without it.
+`mcp-server-pci-dss-compliance-assistant`) and point `PCI_DSS_DATA_PATH` at the JSON file in the folder it writes. Keep
+the embedding files in that folder next to it: without them the PCI DSS search is keyword only, which is not what the
+model was trained on. Without the dataset the PCI DSS lookups report that no dataset is installed, and the model says
+it has no evidence. The PCI DSS code scanners work without it.
 
 Then start a model server and ask through `grounded-compliance`. Always go through it: it sends the system prompt and
 the tools, runs the tools and checks the answer. A bare chat with the model has no tools and no guard.
@@ -172,7 +174,7 @@ the assistant turns only.
 
 ```bash
 uv sync --extra dev --extra train
-PCI_DSS_DATA_PATH=/path/to/pci_dss_v4_0_1.json uv run python -m grounded_compliance.dataset_builder
+PCI_DSS_DATA_PATH=~/pci-dss/pci_dss_v4_0_1.json uv run python -m grounded_compliance.dataset_builder
 uv run pytest
 ./scripts/run_training_pipeline.sh --dry-run      # every step on a tiny model, on any machine
 ```

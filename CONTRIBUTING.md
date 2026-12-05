@@ -83,7 +83,7 @@ If your change alters anything the README tour shows (tool calls, the answer for
 
 ```bash
 llama-server -hf itssaeedyari/grounded-compliance-mistral-7b-GGUF:Q4_K_M --jinja -c 8192 --temp 0 --port 8000 &
-PCI_DSS_DATA_PATH=/path/to/pci_dss_v4_0_1.json uv run --extra dev python scripts/make_demo_gif.py
+PCI_DSS_DATA_PATH=~/pci-dss/pci_dss_v4_0_1.json uv run --extra dev python scripts/make_demo_gif.py
 ```
 
 It needs the DejaVu Sans Mono font. Every tool call, answer and guard result in the tour comes from that run, and the script stops if the answer cited an ID no tool returned or, with `PCI_DSS_DATA_PATH` set, repeats the standard's text. `--mock --out /tmp/layout.gif` checks the layout without a model and never writes `docs/demo.gif`.
