@@ -33,7 +33,7 @@ dependencies = [
 serve = ["fastapi", "uvicorn"]
 train = ["torch", "transformers>=5", "peft", "accelerate", "huggingface_hub"]
 quant = ["llmcompressor"]
-dev = ["pytest", "ruff", "huggingface_hub", "jinja2"]
+dev = ["pytest", "ruff", "huggingface_hub", "jinja2", "pillow"]
 
 [project.urls]
 Repository = "https://github.com/itssaeedyari/grounded-compliance-llm"

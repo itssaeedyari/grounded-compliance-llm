@@ -21,6 +21,11 @@ tags:
 
 # grounded-compliance-llm
 
+[![CI](https://github.com/itssaeedyari/grounded-compliance-llm/actions/workflows/ci.yml/badge.svg)](https://github.com/itssaeedyari/grounded-compliance-llm/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/itssaeedyari/grounded-compliance-llm)](https://github.com/itssaeedyari/grounded-compliance-llm/blob/main/LICENSE)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
+![Status](https://img.shields.io/badge/status-experimental-yellow)
+
 A compliance assistant for payments and fintech engineering teams that cites only what its tools return. It answers
 questions about OWASP ASVS 5.0, PCI DSS v4.0.1 and data privacy laws, and reviews code, configs, HTTP headers and
 payment pages. Every requirement ID in an answer comes from a tool result. When the tools find nothing, it says so.
@@ -127,7 +132,7 @@ grounded-compliance ask "Which privacy rules apply to a breach affecting users i
 **Tier 3, vLLM with BF16:** the same command with `itssaeedyari/grounded-compliance-mistral-7b`.
 
 **Audit API with Docker:** the compose file runs the audit API read-only and bound to localhost, next to a llama.cpp
-(`--profile cpu`) or vLLM (`--profile gpu`) model server. See [docs/deployment.md](docs/deployment.md).
+(`--profile cpu`) or vLLM (`--profile gpu`) model server. See [docs/deployment.md](https://github.com/itssaeedyari/grounded-compliance-llm/blob/main/docs/deployment.md).
 
 ```bash
 docker compose -f deploy/docker-compose.yml --profile cpu up -d
@@ -155,7 +160,7 @@ _Not measured yet: the table is filled from the pipeline's evaluation reports at
 <!-- eval:end -->
 
 The first row is the base model with the same prompt and tools, so the table shows what the fine-tune adds. The
-release gates are in [configs/eval_harness.yaml](configs/eval_harness.yaml): a model file that misses one is not
+release gates are in [configs/eval_harness.yaml](https://github.com/itssaeedyari/grounded-compliance-llm/blob/main/configs/eval_harness.yaml): a model file that misses one is not
 published.
 
 ## Training
@@ -173,7 +178,7 @@ uv run pytest
 ```
 
 The full run needs one GPU with 80 GB or more. Steps, timing and recovery are in
-[docs/cloud_training_runbook.md](docs/cloud_training_runbook.md).
+[docs/cloud_training_runbook.md](https://github.com/itssaeedyari/grounded-compliance-llm/blob/main/docs/cloud_training_runbook.md).
 
 ## Licensing
 
@@ -181,7 +186,7 @@ The full run needs one GPU with 80 GB or more. Steps, timing and recovery are in
 - PCI DSS: no text of the standard is in this repository, the training data or the model files. PCI DSS lookup
   results are reduced to requirement IDs before training. Licensed users build their own dataset locally.
 - OWASP ASVS: requirement excerpts in the training data come from OWASP ASVS 5.0, licensed CC BY-SA 4.0.
-- See [NOTICE](NOTICE) for trademarks.
+- See [NOTICE](https://github.com/itssaeedyari/grounded-compliance-llm/blob/main/NOTICE) for trademarks.
 
 ## Limitations
 
