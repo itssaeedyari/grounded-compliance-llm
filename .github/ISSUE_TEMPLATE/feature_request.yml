@@ -1,0 +1,32 @@
+name: Feature request
+description: Suggest a question it should handle, a deployment target or another improvement
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Refer to requirements by ID (e.g. `ASVS-5.0.0:V9.1.2`, `PCI-DSS-4.0.1:8.3.6`) and describe them in your own words. Do not paste real secrets, credentials, personal data or text from the PCI DSS standard.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should it do?
+      description: For example, a kind of question it should answer, a tool it should call, or a platform it should run on.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: A synthetic question or file, and the answer you expect.
+      render: text
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it useful?
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Before submitting
+      options:
+        - label: This request contains no real secrets, credentials, personal data or PCI DSS text.
+          required: true

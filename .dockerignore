@@ -1,0 +1,9 @@
+# Allowlist: only what deploy/Dockerfile copies enters the build context. Model files, artifacts and your PCI DSS
+# dataset stay out of it.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+**/__pycache__
+**/*.pyc

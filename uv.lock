@@ -659,6 +659,7 @@ dependencies = [
 dev = [
     { name = "huggingface-hub" },
     { name = "jinja2" },
+    { name = "pillow" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -690,6 +691,7 @@ requires-dist = [
     { name = "mcp-server-pci-dss-compliance-assistant", specifier = "==2.0.0" },
     { name = "mcp-server-privacy-compliance-assistant", specifier = "==0.2.4" },
     { name = "peft", marker = "extra == 'train'" },
+    { name = "pillow", marker = "extra == 'dev'" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", marker = "extra == 'dev'" },

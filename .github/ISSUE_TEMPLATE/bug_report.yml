@@ -1,0 +1,40 @@
+name: Bug report
+description: Something does not work, or an answer cites the wrong requirement
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Never paste real secrets, credentials, card numbers, personal data or text from the PCI DSS standard.** Use made-up values and requirement IDs (e.g. `ASVS-5.0.0:V6.2.1`) instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The question, the answer or error message, and the `guard` and `tool_calls` parts of the JSON output.
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: Input that reproduces it
+      description: A minimal, synthetic file or config, or the steps you ran.
+      render: text
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Version, model file, model server, OS, Docker or pip
+      placeholder: v0.1.0, GGUF Q4_K_M, llama.cpp, Ubuntu 24.04, Docker
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Before submitting
+      options:
+        - label: This report contains no real secrets, credentials, personal data or PCI DSS text.
+          required: true
