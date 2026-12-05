@@ -17,7 +17,7 @@ The PCI DSS text stays on your machine. The training data holds PCI DSS requirem
 no 8-word run of the standard's text appears in it.
 
 ```bash
-uv sync --extra dev
+uv sync --extra dev --extra train                              # the dry run trains a tiny model: it needs torch
 export PCI_DSS_DATA_PATH=/path/to/pci_dss_v4_0_1.json
 uv run python -m grounded_compliance.dataset_builder          # data/processed: 4,000 / 400 / 400, about 8 MB
 uv run pytest                                                  # includes the PCI DSS text check
@@ -62,14 +62,29 @@ finished steps are skipped. Expect 20 to 40 minutes, most of it the flash-attn a
 
 ```bash
 export PCI_DSS_DATA_PATH=~/pci-dss/pci_dss_v4_0_1.json
-./scripts/run_training_pipeline.sh --dry-run          # 2 minutes: the GPU environment works end to end
+./scripts/run_training_pipeline.sh --dry-run          # 2 minutes: the code paths, on a tiny model
+./scripts/run_training_pipeline.sh --smoke            # about 25 minutes: every step for real, at small scale
 ./scripts/run_training_pipeline.sh --push-to-hub
 ```
+
+The dry run uses a tiny model, a mock evaluation and plans, so it cannot see a problem in the GPU stack. The smoke
+run can: it takes two training steps with the real model on the longest batch (which shows whether the configured
+batch fits the GPU), runs the validation pass, serves the adapter with vLLM, merges, builds both GGUF files and the
+AWQ model, serves each one and runs 16 evaluation cases against it, and stages the upload. It applies no gates and
+uploads nothing: it only has to finish. It works in `artifacts/smoke` and deletes its model files when it passes. Fix
+what it reports before the full run; from then on the full run repeats the same steps at full scale.
+
+The smoke run and the full run stop before they start when:
+
+- the training data was built with your licensed PCI DSS dataset and `PCI_DSS_DATA_PATH` does not name a file on the
+  server (the PCI DSS lookup cases would test abstention only);
+- `data/processed/manifest.json` is missing, or the data was built with the mock PCI DSS dataset from the tests;
+- something already uses the GPU, such as the audit API or a model server left over from an earlier run.
 
 | Step | What it does | Estimate on one H200 |
 |---|---|---|
 | 1. checks | Dataset schema tests | 1 minute |
-| 2. train | BF16 LoRA, 3 epochs, 750 optimizer steps | 40 to 90 minutes |
+| 2. train | BF16 LoRA, 3 epochs, 750 optimizer steps | 50 to 120 minutes |
 | 3. eval | Base model baseline, then the adapter against the gate | 10 to 20 minutes |
 | 4. quantize | Merge, GGUF Q8_0 and Q4_K_M, AWQ 4-bit; evaluate all four files against the gate | 40 to 70 minutes |
 | 5. publish | Upload four repos to Hugging Face (about 30 GB) | Depends on the uplink |
@@ -77,8 +92,9 @@ export PCI_DSS_DATA_PATH=~/pci-dss/pci_dss_v4_0_1.json
 The estimates are not measured yet; replace them with the times in `artifacts/logs/` after the first run. The log of
 every run is in `artifacts/logs/pipeline-*.log`, and each model server writes its own log next to it.
 
-The pipeline stops at the first file that misses a gate in `configs/eval_harness.yaml`, before anything is
-published. Read `failed_cases` and `by_category` in that file's `artifacts/eval_*.json` report.
+The pipeline stops when the adapter misses a gate in `configs/eval_harness.yaml`. After quantization it evaluates
+all four files and then stops if any of them missed one, so one run shows every file that fails. Nothing is
+published in either case. Read `failed_cases` and `by_category` in each `artifacts/eval_*.json` report.
 
 ### Resume after a failure
 
@@ -89,6 +105,10 @@ Each step reads the outputs of the steps before it from `artifacts/`, so you can
 ```
 
 An interrupted upload resumes where it stopped: run `--from publish --push-to-hub` again.
+
+Re-running `train` deletes every evaluation report, and re-running `quantize` deletes the reports of the four files
+it rebuilds, so a report on disk always belongs to the model files on disk. Publishing refuses every model file
+that has no passing gate report of its own.
 
 ## 5. Check the results
 
@@ -142,18 +162,22 @@ The server bills by the hour, so everything that does not need the big GPU happe
 
 ## Other GPUs
 
-`per_device_train_batch_size` in `configs/lora_bf16.yaml` is the one setting to change: 8 for 96 GB or more, 4 for
-48 to 80 GB, and 1 with `gradient_checkpointing: true` for 24 GB. Keep the effective batch at 16 by raising
-`gradient_accumulation_steps` to match. Below 80 GB, set `MIN_VRAM_GB` for the bootstrap. Training then works, but
-the evaluation and AWQ steps get slower.
+Change `per_device_train_batch_size` and `gradient_accumulation_steps` in `configs/lora_bf16.yaml` together, so the
+effective batch stays 16: 8 x 2 for 80 GB or more, 4 x 4 for 48 GB, 1 x 16 for 24 GB. These sizes are estimates with
+`gradient_checkpointing: true`, the default: the first batch is 8 rows of about 5,000 tokens, which needs about 200 GB
+without checkpointing and about 55 GB with it. The smoke run measures it. Below 80 GB, set `MIN_VRAM_GB` for the
+bootstrap. Training then works, but the evaluation and AWQ steps get slower.
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| CUDA out of memory in training | Halve `per_device_train_batch_size` and double `gradient_accumulation_steps`, or set `gradient_checkpointing: true`. Resume with `--from train`. |
+| CUDA out of memory in training | It shows in the first step, so the smoke run finds it. Halve `per_device_train_batch_size` and double `gradient_accumulation_steps`, and keep `gradient_checkpointing: true`. Run `--smoke` again, or resume the full run with `--from train`. |
 | `flash-attn did not install` warning | Training falls back to PyTorch SDPA attention. It is slower, not wrong. |
-| `the server was not ready after 15 minutes` | Read the model server's log in `artifacts/logs/`. A port in use: `pkill -f "vllm serve"` and `pkill llama-server`. |
+| `the server was not ready after 15 minutes` | Read the model server's log in `artifacts/logs/`. |
+| `a server already answers at ...` or `the GPU already holds ...` | A model server from an earlier run, or the audit API, is still running: `pkill -f "vllm serve"`, `pkill llama-server`, or `docker compose -f deploy/docker-compose.yml --profile gpu down`. |
+| `smoke: no case finished, or none made a valid tool call` | Tool calling does not work with that model server. Read its log in `artifacts/smoke/logs/` and the report's `failed_cases`: the usual causes are a vLLM or llama.cpp version that changed a flag or the tool call format. |
+| The smoke run failed and left files | `rm -rf artifacts/smoke` frees about 45 GB once you have read its logs. |
 | A gate fails | Do not publish. Read `failed_cases` in the report. A failure in one quantized file alone points at quantization; a failure in `eval_bf16.json` points at the data or training. |
 | `no dataset in data/processed` | Step 2 did not copy `data/processed`. Copy it again. |
 | Disk full | The run needs about 90 GB. Delete `artifacts/hub` (staged uploads) and `~/.cache/uv`. |

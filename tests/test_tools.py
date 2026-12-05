@@ -52,3 +52,9 @@ def test_call_tool_statuses():
     assert status == "error" and "no code" in text
     text, status = asyncio.run(call_tool("search_asvs_requirements", {"query": "password length"}))
     assert status == "ok" and text == json.dumps(json.loads(text), ensure_ascii=False, separators=(",", ":"))
+
+
+def test_pci_lookup_results_carry_ids_only():
+    # The same reduction in the builder, the evaluator and the runtime: the dataset's wording never reaches the model.
+    text, status = asyncio.run(call_tool("search_pci_controls", {"query": "card numbers display"}))
+    assert status == "ok" and "PCI-DSS-4.0.1:3.4.1" in text and "MOCK" not in text and "title" not in text

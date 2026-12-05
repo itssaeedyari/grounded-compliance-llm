@@ -171,20 +171,22 @@ held out from training. The fine-tune is BF16 LoRA (r=32, alpha=64, all linear l
 the assistant turns only.
 
 ```bash
-uv sync --extra dev
+uv sync --extra dev --extra train
 PCI_DSS_DATA_PATH=/path/to/pci_dss_v4_0_1.json uv run python -m grounded_compliance.dataset_builder
 uv run pytest
 ./scripts/run_training_pipeline.sh --dry-run      # every step on a tiny model, on any machine
 ```
 
-The full run needs one GPU with 80 GB or more. Steps, timing and recovery are in
+The full run needs one GPU with 80 GB or more. On that server, `--smoke` first runs every step for real at small
+scale, so a problem in the GPU stack shows in minutes and not after training. Steps, timing and recovery are in
 [docs/cloud_training_runbook.md](https://github.com/itssaeedyari/grounded-compliance-llm/blob/main/docs/cloud_training_runbook.md).
 
 ## Licensing
 
 - Code, model weights and the dataset builder: Apache-2.0. The base model, Mistral-7B-Instruct-v0.3, is Apache-2.0.
 - PCI DSS: no text of the standard is in this repository, the training data or the model files. PCI DSS lookup
-  results are reduced to requirement IDs before training. Licensed users build their own dataset locally.
+  results are reduced to requirement IDs before the model sees them, in training and at runtime. Licensed users
+  build their own dataset locally.
 - OWASP ASVS: requirement excerpts in the training data come from OWASP ASVS 5.0, licensed CC BY-SA 4.0.
 - See [NOTICE](https://github.com/itssaeedyari/grounded-compliance-llm/blob/main/NOTICE) for trademarks.
 
@@ -192,6 +194,7 @@ The full run needs one GPU with 80 GB or more. Steps, timing and recovery are in
 
 - The model knows only what the three tools return. Questions outside OWASP ASVS, PCI DSS and the privacy servers'
   coverage get a "no evidence" answer.
+- PCI DSS lookups answer with requirement IDs only. The wording stays in your own licensed dataset.
 - Scanners are pattern-based. A clean scan is not proof of compliance, and the model says so.
 - Privacy results are guidance, not legal advice.
 - The model is trained against the pinned server versions. A new server version needs a new dataset, an evaluation

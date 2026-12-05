@@ -6,7 +6,8 @@ derived from Mistral-7B-Instruct-v0.3 by Mistral AI, also licensed under the Apa
 
 PCI DSS
 This project contains no text of the Payment Card Industry Data Security Standard. PCI DSS lookup results are reduced
-to requirement identifiers before they enter the training data, and the model files are trained on that data only.
+to requirement identifiers before they reach the model, in the training data and at runtime, and the model files are
+trained on that data only.
 Users who need the requirement text must license PCI DSS from the PCI Security Standards Council and build their own
 dataset locally. PCI DSS and PCI Security Standards Council are trademarks of PCI Security Standards Council, LLC.
 

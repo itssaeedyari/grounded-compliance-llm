@@ -49,7 +49,8 @@ fi
 
 log "3/5 Python environments"
 command -v uv >/dev/null || retry sh -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'
-retry uv sync --locked --python 3.12 --extra train --extra quant --extra serve --extra dev
+# --inexact keeps flash-attn and gguf-py, installed below and not in uv.lock, when the bootstrap runs again.
+retry uv sync --locked --inexact --python 3.12 --extra train --extra quant --extra serve --extra dev
 if ! .venv/bin/python -c "import flash_attn" 2>/dev/null; then
   uv pip install --python .venv/bin/python setuptools wheel packaging ninja psutil
   MAX_JOBS=$(nproc) retry uv pip install --python .venv/bin/python --no-build-isolation flash-attn \
@@ -84,4 +85,4 @@ else
 fi
 # The Mistral repos ship the weights twice (HF shards and consolidated.safetensors): fetch only the HF shards.
 retry .venv/bin/hf download "$BASE_MODEL" --exclude "consolidated.safetensors" "original/*"
-log "bootstrap finished: next, ./scripts/run_training_pipeline.sh inside tmux"
+log "bootstrap finished: next, ./scripts/run_training_pipeline.sh --smoke inside tmux, then the full run"

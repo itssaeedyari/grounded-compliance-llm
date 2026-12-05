@@ -3,8 +3,8 @@
 
 Every tool result is a real output of the pinned MCP servers, called in-process through mcp_tools.call_tool, so the
 traces match what the model sees at runtime. Answers are written from those results only, give verdicts without fix
-suggestions, and never call code compliant. PCI DSS lookup results are stripped of text before they enter the
-dataset: the licensed PCI DSS wording never reaches the training data.
+suggestions, and never call code compliant. call_tool reduces PCI DSS lookup results to requirement IDs, here as at
+runtime: the licensed PCI DSS wording never reaches the training data.
 
 Splits: train and val share one pool of question templates, topics and code fragments; test uses a held-out pool
 (every fourth item), so test scores measure generalization rather than template recall.
@@ -26,7 +26,7 @@ from collections import Counter
 from importlib.metadata import version
 from pathlib import Path
 
-from .citation_guard import CANONICAL, check, extract_ids
+from .citation_guard import check, extract_ids
 from .mcp_tools import TOOLS, call_tool
 from .orchestrator import call_id, user_message
 
@@ -489,8 +489,6 @@ class Builder:
                 text, status = await call_tool(name, args, p["content"])
             if status == "invalid":
                 raise RuntimeError(f"builder made an invalid call {name}({args}): {text}")
-            if status == "ok" and TOOLS[name]["server"] == "pci" and not TOOLS[name].get("inject"):
-                text = strip_pci_text(text)
             calls.append({"id": call_id(i), "name": name, "args": args, "text": text, "status": status})
         if p.get("require_empty") and any(extract_ids(c["text"]) for c in calls if c["status"] == "ok"):
             return None
@@ -527,21 +525,6 @@ class Builder:
 
 def _id_key(rid: str) -> tuple:
     return tuple(int(x) if x.isdigit() else x for x in rid.lstrip("V").split("."))
-
-
-def strip_pci_text(text: str) -> str:
-    """Drop every string of more than three words that is not a canonical ID: requirement titles and text from the
-    licensed PCI DSS dataset. IDs, scores, counts and short enums stay."""
-    def keep(v) -> bool:
-        return not (isinstance(v, str) and len(v.split()) > 3 and not CANONICAL.match(v))
-
-    def clean(x):
-        if isinstance(x, dict):
-            return {k: clean(v) for k, v in x.items() if keep(v)}
-        if isinstance(x, list):
-            return [clean(v) for v in x if keep(v)]
-        return x
-    return json.dumps(clean(json.loads(text)), ensure_ascii=False, separators=(",", ":"))
 
 
 async def missing_pci_dataset_error() -> str:

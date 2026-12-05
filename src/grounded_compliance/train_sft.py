@@ -4,8 +4,10 @@
     python -m grounded_compliance.train_sft --config configs/lora_bf16.yaml --data-dir data/processed \\
         --output artifacts/lora_adapter
 
---dry-run trains a tiny randomly initialized model with the real tokenizer and chat template for one step: it checks
-the whole pipeline in about a minute on a CPU, without downloading the base weights.
+--dry-run trains a tiny randomly initialized model with the real tokenizer and chat template for one step and runs
+one evaluation pass: it checks the code path in about a minute on a CPU, without downloading the base weights.
+--max-steps stops the real model after a few optimizer steps; the first batch holds the longest example, so two
+steps show whether the configured batch fits the GPU.
 
 The system prompt and tool list come from the package, so training renders exactly what the runtime sends. Loss
 masking needs a chat template that renders a conversation as an exact prefix of its continuation: the package's
@@ -66,6 +68,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--output", type=Path, default=Path("artifacts/lora_adapter"))
     p.add_argument("--base-model", help="Override base_model from the config.")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--max-steps", type=int, default=-1, help="Stop after this many optimizer steps (smoke run).")
     a = p.parse_args(argv)
 
     import torch
@@ -110,11 +113,11 @@ def main(argv: list[str] | None = None) -> None:
 
     args = TrainingArguments(
         output_dir=str(a.output / "checkpoints"), seed=cfg["seed"], report_to="none",
-        num_train_epochs=t["epochs"], max_steps=1 if a.dry_run else -1, learning_rate=t["learning_rate"],
+        num_train_epochs=t["epochs"], max_steps=1 if a.dry_run else a.max_steps, learning_rate=t["learning_rate"],
         lr_scheduler_type=t["lr_scheduler"], warmup_steps=t["warmup_ratio"], weight_decay=t["weight_decay"],
         per_device_train_batch_size=1 if a.dry_run else t["per_device_train_batch_size"], per_device_eval_batch_size=8,
         gradient_accumulation_steps=1 if a.dry_run else t["gradient_accumulation_steps"],
-        gradient_checkpointing=t["gradient_checkpointing"] and not a.dry_run,
+        gradient_checkpointing=t["gradient_checkpointing"],
         gradient_checkpointing_kwargs={"use_reentrant": False}, bf16=cfg["bf16"] and gpu and not a.dry_run,
         train_sampling_strategy="group_by_length", eval_strategy="epoch" if not a.dry_run else "no",
         save_strategy="no",
@@ -123,13 +126,15 @@ def main(argv: list[str] | None = None) -> None:
                       data_collator=DataCollatorForSeq2Seq(tokenizer, padding=True, pad_to_multiple_of=8,
                                                            label_pad_token_id=-100))
     result = trainer.train()
-    metrics = trainer.evaluate() if val and not a.dry_run else {}
+    metrics = trainer.evaluate() if val else {}
     a.output.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(a.output)
     tokenizer.save_pretrained(a.output)
     summary = {"base_model": base, "dry_run": a.dry_run, "train_records": len(train), "val_records": len(val),
                "dropped_too_long": dropped_train + dropped_val, "train_loss": result.training_loss,
-               "eval_loss": metrics.get("eval_loss"), "log_history": trainer.state.log_history}
+               "eval_loss": metrics.get("eval_loss"),
+               "peak_gpu_gb": round(torch.cuda.max_memory_allocated() / 2**30, 1) if gpu else None,
+               "log_history": trainer.state.log_history}
     (a.output / "training_summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({k: v for k, v in summary.items() if k != "log_history"}, indent=2))
 
