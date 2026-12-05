@@ -1,0 +1,22 @@
+# Python and tools
+__pycache__/
+*.py[cod]
+.venv/
+.venv-vllm/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+
+# Pipeline outputs: model files, reports and archives go to Hugging Face, not git
+artifacts/
+dist/
+
+# Generated training data: rebuild with python -m grounded_compliance.dataset_builder
+data/processed/
+
+# Local deployment files: model weights and your licensed PCI DSS dataset
+deploy/models/
+deploy/pci-dss/
+*.gguf
+*.safetensors

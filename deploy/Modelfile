@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+# Ollama, next to the downloaded GGUF file:
+#   ollama create grounded-compliance -f Modelfile
+#   grounded-compliance ask --llm http://localhost:11434/v1 --model grounded-compliance "Your question" --file app.py
+# Always go through grounded-compliance: it sends the system prompt and tool list, runs the MCP tools and checks
+# every answer with CitationGuard. A bare `ollama run` chat has no tools and no guard.
+#
+# The template follows the model's training format (Mistral v0.3 tool calling): tools and the system prompt go
+# before the last user message. Ollama does not pass tool-call IDs, so this path is close to, not identical with,
+# the llama.cpp path (llama-server --jinja) that the training pipeline evaluates.
+FROM ./grounded-compliance-mistral-7b-q4_k_m.gguf
+
+TEMPLATE """
+{{- $last := 0 }}{{ range $i, $m := .Messages }}{{ if eq $m.Role "user" }}{{ $last = $i }}{{ end }}{{ end }}
+{{- range $i, $m := .Messages }}
+{{- if eq $m.Role "user" }}
+{{- if and $.Tools (eq $i $last) }}[AVAILABLE_TOOLS] {{ $.Tools }}[/AVAILABLE_TOOLS]{{ end }}[INST] {{ if and $.System (eq $i $last) }}{{ $.System }}
+
+{{ end }}{{ $m.Content }}[/INST]
+{{- else if eq $m.Role "assistant" }}
+{{- if $m.ToolCalls }}[TOOL_CALLS] [{{ range $j, $c := $m.ToolCalls }}{{ if $j }}, {{ end }}{"name": "{{ $c.Function.Name }}", "arguments": {{ $c.Function.Arguments }}}{{ end }}]</s>
+{{- else }} {{ $m.Content }}</s>
+{{- end }}
+{{- else if eq $m.Role "tool" }}[TOOL_RESULTS] {"content": {{ $m.Content }}}[/TOOL_RESULTS]
+{{- end }}
+{{- end }}"""
+
+PARAMETER temperature 0
+PARAMETER num_ctx 8192
+PARAMETER stop "[INST]"
+PARAMETER stop "[/INST]"

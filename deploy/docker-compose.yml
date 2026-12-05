@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+# Air-gapped stack: the audit API (tool loop + CitationGuard + the three MCP servers) and one model server.
+#
+#   docker compose -f deploy/docker-compose.yml --profile cpu up -d   # Tier 1: GGUF on CPU (llama.cpp)
+#   docker compose -f deploy/docker-compose.yml --profile gpu up -d   # Tier 2/3: AWQ or BF16 on GPU (vLLM)
+#   curl -s localhost:8080/audit -H 'content-type: application/json' -d '{"question": "...", "content": "..."}'
+#
+# Put the model files in deploy/models/ (or set MODELS_DIR) and your PCI DSS dataset folder, built with
+# pci-dss-mcp-build from your licensed copy of the standard, in deploy/pci-dss/ (or set PCI_DSS_DIR). Without it the
+# PCI DSS lookups report that no dataset is installed; the PCI DSS code scanners still work.
+name: grounded-compliance
+
+services:
+  audit-api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: grounded-compliance-audit-api:0.1.0
+    environment:
+      LLM_BASE_URL: http://llm:8000/v1
+      LLM_MODEL: grounded
+      ASVS_MCP_RATE_LIMIT: "600"   # tool calls per minute; CI pipelines audit many pull requests at once
+    volumes:
+      - ${PCI_DSS_DIR:-./pci-dss}:/data/pci-dss:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    restart: unless-stopped
+
+  llm-cpu:
+    profiles: ["cpu"]
+    image: ghcr.io/ggml-org/llama.cpp:server   # shortcut: floating tag; pin a digest for production
+    command: ["-m", "/models/${GGUF_FILE:-grounded-compliance-mistral-7b-q4_k_m.gguf}", "--jinja", "-c", "8192",
+              "--temp", "0", "--host", "0.0.0.0", "--port", "8000"]
+    volumes:
+      - ${MODELS_DIR:-./models}:/models:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      default:
+        aliases: [llm]
+    restart: unless-stopped
+
+  llm-gpu:
+    profiles: ["gpu"]
+    image: vllm/vllm-openai:${VLLM_TAG:-v0.34.0}
+    command: ["--model", "/models/${VLLM_MODEL_DIR:-awq_4bit}", "--served-model-name", "grounded",
+              "--max-model-len", "8192", "--enable-auto-tool-choice", "--tool-call-parser", "mistral",
+              "--port", "8000"]
+    environment:
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - ${MODELS_DIR:-./models}:/models:ro
+    shm_size: 2g
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    networks:
+      default:
+        aliases: [llm]
+    restart: unless-stopped

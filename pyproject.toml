@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: Apache-2.0
+[project]
+name = "grounded-compliance-llm"
+version = "0.1.0"
+description = "Training pipeline and runtime for a compliance LLM that cites only what the OWASP ASVS, PCI DSS and data privacy MCP servers return."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+authors = [{ name = "Saeed Yari" }]
+keywords = ["llm", "mcp", "compliance", "owasp-asvs", "pci-dss", "privacy", "tool-use", "fine-tuning"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    # The model is trained against these exact versions: a new server version needs a new dataset and a retrain.
+    "mcp-server-asvs-security-assistant==0.2.0",
+    "mcp-server-pci-dss-compliance-assistant==2.0.0",
+    "mcp-server-privacy-compliance-assistant==0.2.4",
+    "httpx",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+serve = ["fastapi", "uvicorn"]
+train = ["torch", "transformers>=5", "peft", "accelerate", "huggingface_hub"]
+quant = ["llmcompressor"]
+dev = ["pytest", "ruff", "huggingface_hub", "jinja2"]
+
+[project.urls]
+Repository = "https://github.com/itssaeedyari/grounded-compliance-llm"
+Issues = "https://github.com/itssaeedyari/grounded-compliance-llm/issues"
+
+[project.scripts]
+grounded-compliance = "grounded_compliance.orchestrator:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/grounded_compliance"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

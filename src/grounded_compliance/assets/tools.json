@@ -1,0 +1,114 @@
+[
+  {
+    "server": "asvs",
+    "name": "search_asvs_requirements",
+    "description": "Search OWASP ASVS 5.0.0 requirements by topic, CWE or ID. Returns matching requirement IDs with titles.",
+    "parameters": {"type": "object", "properties": {
+      "query": {"type": "string"},
+      "level": {"type": "integer", "enum": [1, 2, 3], "description": "Only requirements up to this level."},
+      "limit": {"type": "integer", "description": "Number of matches, default 3, max 50."}
+    }, "required": ["query"]}
+  },
+  {
+    "server": "asvs",
+    "name": "get_asvs_requirement",
+    "description": "Full text of one ASVS 5.0.0 requirement, section or chapter by ID, e.g. V6.2.1.",
+    "parameters": {"type": "object", "properties": {
+      "requirement_id": {"type": "string"}
+    }, "required": ["requirement_id"]}
+  },
+  {
+    "server": "asvs",
+    "name": "scan_code_for_security_issues",
+    "description": "Scan the submitted code for ASVS 5.0.0 issues. Findings carry ASVS, PCI DSS and CWE IDs; detail adds severity and description.",
+    "parameters": {"type": "object", "properties": {
+      "language": {"type": "string", "enum": ["python", "javascript", "typescript", "java", "php", "go", "ruby", "csharp", "generic"]},
+      "detail": {"type": "boolean"}
+    }, "required": []},
+    "inject": "code_snippet"
+  },
+  {
+    "server": "asvs",
+    "name": "audit_http_security_headers",
+    "description": "Check the submitted HTTP response headers or nginx config against ASVS 5.0.0.",
+    "parameters": {"type": "object", "properties": {
+      "detail": {"type": "boolean"}
+    }, "required": []},
+    "inject": "headers_or_nginx_config"
+  },
+  {
+    "server": "pci",
+    "name": "search_pci_controls",
+    "description": "Search PCI DSS v4.0.1 requirements by topic or ID. Needs the user's locally built PCI DSS dataset.",
+    "parameters": {"type": "object", "properties": {
+      "query": {"type": "string"},
+      "limit": {"type": "integer", "description": "Number of matches, default 3, max 50."}
+    }, "required": ["query"]}
+  },
+  {
+    "server": "pci",
+    "name": "scan_code_snippet_for_pci",
+    "description": "Scan the submitted code for PCI DSS issues: card numbers, weak crypto, hardcoded secrets, SQL built from strings.",
+    "parameters": {"type": "object", "properties": {
+      "language": {"type": "string", "enum": ["python", "javascript", "typescript", "java", "php", "go", "ruby", "csharp", "generic"]},
+      "detail": {"type": "boolean"}
+    }, "required": []},
+    "inject": "code_snippet"
+  },
+  {
+    "server": "pci",
+    "name": "audit_infrastructure_config",
+    "description": "Audit the submitted infrastructure config for PCI DSS misconfigurations.",
+    "parameters": {"type": "object", "properties": {
+      "config_type": {"type": "string", "enum": ["dockerfile", "docker-compose", "kubernetes", "nginx", "terraform"]},
+      "detail": {"type": "boolean"}
+    }, "required": ["config_type"]},
+    "inject": "config_content"
+  },
+  {
+    "server": "pci",
+    "name": "audit_payment_page_html",
+    "description": "Check the submitted payment page HTML or headers for PCI DSS 6.4.3 and 11.6.1: scripts without SRI, scripts over HTTP, weak CSP.",
+    "parameters": {"type": "object", "properties": {
+      "detail": {"type": "boolean"}
+    }, "required": []},
+    "inject": "html_or_headers"
+  },
+  {
+    "server": "privacy",
+    "name": "search_privacy_rules",
+    "description": "Search privacy rules (breach deadlines, DSAR, consent, children, transfers) across 70 jurisdictions.",
+    "parameters": {"type": "object", "properties": {
+      "query": {"type": "string", "description": "Topic and jurisdiction, e.g. 'breach notification California'."},
+      "limit": {"type": "integer"}
+    }, "required": ["query"]}
+  },
+  {
+    "server": "privacy",
+    "name": "get_jurisdiction_compliance",
+    "description": "All privacy requirements of one jurisdiction. Unknown codes fall back to the EU GDPR baseline.",
+    "parameters": {"type": "object", "properties": {
+      "jurisdiction_code": {"type": "string", "description": "ISO code such as DE, BR or US-CA; EU for the GDPR baseline."},
+      "data_category": {"type": "string", "enum": ["standard", "sensitive", "children"]}
+    }, "required": ["jurisdiction_code"]}
+  },
+  {
+    "server": "privacy",
+    "name": "evaluate_cross_border_transfer",
+    "description": "Whether personal data may move from one jurisdiction to another, with status and risk.",
+    "parameters": {"type": "object", "properties": {
+      "origin_code": {"type": "string"},
+      "destination_code": {"type": "string"},
+      "data_category": {"type": "string", "enum": ["standard", "sensitive", "children"]}
+    }, "required": ["origin_code", "destination_code"]}
+  },
+  {
+    "server": "privacy",
+    "name": "get_consent_requirements",
+    "description": "Consent rules for one kind of tracking in one jurisdiction.",
+    "parameters": {"type": "object", "properties": {
+      "jurisdiction_code": {"type": "string"},
+      "tracking_type": {"type": "string", "enum": ["essential", "analytics", "advertising", "ai_training"]}
+    }, "required": ["jurisdiction_code", "tracking_type"]}
+  }
+]

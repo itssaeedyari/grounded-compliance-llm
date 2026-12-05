@@ -1,0 +1,23 @@
+grounded-compliance-llm
+Copyright 2026 Saeed Yari
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE). The fine-tuned model weights are
+derived from Mistral-7B-Instruct-v0.3 by Mistral AI, also licensed under the Apache License, Version 2.0.
+
+PCI DSS
+This project contains no text of the Payment Card Industry Data Security Standard. PCI DSS lookup results are reduced
+to requirement identifiers before they enter the training data, and the model files are trained on that data only.
+Users who need the requirement text must license PCI DSS from the PCI Security Standards Council and build their own
+dataset locally. PCI DSS and PCI Security Standards Council are trademarks of PCI Security Standards Council, LLC.
+
+OWASP ASVS
+The generated training data (data/processed, when built) contains excerpts of the OWASP Application Security
+Verification Standard 5.0, licensed under the Creative Commons Attribution-ShareAlike 4.0 International License
+(https://creativecommons.org/licenses/by-sa/4.0/). OWASP is a trademark of the OWASP Foundation.
+
+Privacy laws
+Statute summaries and references come from mcp-server-privacy-compliance-assistant. They are guidance, not legal
+advice.
+
+This project is not affiliated with or endorsed by the PCI Security Standards Council, the OWASP Foundation or
+Mistral AI. It is an advisory tool only and does not constitute legal or QSA compliance certification.

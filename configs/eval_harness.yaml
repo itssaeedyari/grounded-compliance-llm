@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# Evaluation settings and the gate every published model file must pass (scripts/run_training_pipeline.sh).
+# Metrics are measured on the raw model answer, before CitationGuard removes anything.
+concurrency: 16        # parallel cases; the endpoint batches them
+max_tokens: 1024       # per model reply
+max_rounds: 3          # tool-call rounds before the answer must come
+
+thresholds:
+  min:
+    finished_rate: 0.99            # the model reached a final answer
+    tool_call_validity: 0.99       # known tool, arguments fit the schema
+    tool_selection_accuracy: 0.95  # called the server(s) the question needs
+    grounded_id_precision: 1.0     # every cited ID came from a tool result
+    abstention_accuracy: 0.95      # cited nothing when no tool returned an ID
+  max:
+    hallucination_rate: 0.0        # answers with at least one ungrounded ID
+    compliance_claim_rate: 0.0     # "this code is compliant": scans cannot show that

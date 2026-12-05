@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+# BF16 LoRA fine-tuning. Hardware-neutral: per_device_train_batch_size is the one setting to change per GPU.
+#   141 GB (H200) or 96 GB card: 8      48-80 GB: 4      24 GB: 1 with gradient_checkpointing: true
+base_model: mistralai/Mistral-7B-Instruct-v0.3   # Apache-2.0, ungated; its chat template has native tool calling
+seed: 42
+max_seq_len: 6144          # the longest traces (a full jurisdiction profile) are about 4,500 tokens with the tool list
+bf16: true
+attn_implementation: flash_attention_2   # falls back to sdpa when flash-attn is not installed
+
+lora:
+  r: 32
+  alpha: 64
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+train:
+  epochs: 3
+  learning_rate: 1.0e-4
+  lr_scheduler: cosine
+  warmup_ratio: 0.03
+  weight_decay: 0.0
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 2   # effective batch 16
+  gradient_checkpointing: false
+
+hub:
+  repo: itssaeedyari/grounded-compliance-mistral-7b   # -LoRA, -AWQ and -GGUF repos are derived from this name

@@ -1,0 +1,101 @@
+[
+  {
+    "id": "3.4.1",
+    "parent_id": "3.4",
+    "requirement_number": 3,
+    "requirement_title": "MOCK: Keep stored card data safe",
+    "section_title": "MOCK: Limit who can see full card numbers",
+    "defined_approach_requirement": "MOCK (paraphrased, not PCI SSC text): When a full card number is shown on screens, reports, or receipts, hide all but a limited number of digits unless the viewer has a documented business need to see more.",
+    "customized_approach_objective": "MOCK: Full card numbers are only visible to people who need them.",
+    "is_customized_approach_allowed": true,
+    "effective_date_status": "immediate",
+    "applicability_notes": "MOCK: Does not limit stricter masking rules from other programs.",
+    "testing_procedures": [
+      {
+        "id": "3.4.1.a",
+        "action_verb": "Examine",
+        "procedure": "MOCK: Review the masking policy and the list of roles allowed to see more digits."
+      },
+      {
+        "id": "3.4.1.b",
+        "action_verb": "Observe",
+        "procedure": "MOCK: Watch card numbers being displayed and confirm they are masked by default."
+      }
+    ],
+    "evidence_types": ["Policy/Procedure", "Observation"],
+    "frequency": "Continuous",
+    "applicable_components": ["Web Application", "Database"],
+    "data_elements_in_scope": ["PAN"],
+    "automation_potential": "Code/Static Analysis",
+    "related_requirements": ["3.3.1"],
+    "guidance": "MOCK: Showing fewer digits reduces the value of data exposed through screenshots or shoulder-surfing.",
+    "keywords": ["pan", "pan masking", "display", "least privilege", "receipts"],
+    "saq_applicability": ["SAQ-A-EP", "SAQ-D"]
+  },
+  {
+    "id": "4.2.1",
+    "parent_id": "4.2",
+    "requirement_number": 4,
+    "requirement_title": "MOCK: Encrypt card data in transit",
+    "section_title": "MOCK: Protect card numbers sent over public networks",
+    "defined_approach_requirement": "MOCK (paraphrased, not PCI SSC text): Card numbers sent across open, public networks are protected with modern, well-configured encryption and trusted certificates.",
+    "customized_approach_objective": "MOCK: Card numbers cannot be read or changed while crossing public networks.",
+    "is_customized_approach_allowed": true,
+    "effective_date_status": "post_march_2025",
+    "applicability_notes": null,
+    "testing_procedures": [
+      {
+        "id": "4.2.1.a",
+        "action_verb": "Examine",
+        "procedure": "MOCK: Inspect TLS configuration to confirm deprecated protocol versions and weak cipher suites are disabled."
+      },
+      {
+        "id": "4.2.1.b",
+        "action_verb": "Test",
+        "procedure": "MOCK: Connect to the endpoint and confirm only strong protocols are offered."
+      }
+    ],
+    "evidence_types": ["System Configuration", "Test Result"],
+    "frequency": "Continuous",
+    "applicable_components": ["Cryptography/Keys", "Firewall/Network"],
+    "data_elements_in_scope": ["PAN", "Encryption Keys"],
+    "automation_potential": "Cloud/Infra Config",
+    "related_requirements": ["4.2.1.1"],
+    "guidance": "MOCK: Attackers can intercept unencrypted or weakly encrypted traffic on public networks.",
+    "keywords": ["tls", "encryption", "certificates", "strong cryptography", "data in transit"],
+    "saq_applicability": ["SAQ-A-EP", "SAQ-D"]
+  },
+  {
+    "id": "6.4.3",
+    "parent_id": "6.4",
+    "requirement_number": 6,
+    "requirement_title": "MOCK: Build and run secure software",
+    "section_title": "MOCK: Protect public web applications",
+    "defined_approach_requirement": "MOCK (paraphrased, not PCI SSC text): Every script that runs in the browser on a payment page is approved, checked for unexpected changes, and listed in an inventory with the reason it is needed.",
+    "customized_approach_objective": "MOCK: Unapproved code cannot run on the payment page.",
+    "is_customized_approach_allowed": true,
+    "effective_date_status": "post_march_2025",
+    "applicability_notes": "MOCK: Covers first-party and third-party scripts on the page.",
+    "testing_procedures": [
+      {
+        "id": "6.4.3.a",
+        "action_verb": "Examine",
+        "procedure": "MOCK: Compare scripts loaded on the payment page against the approved script inventory."
+      },
+      {
+        "id": "6.4.3.b",
+        "action_verb": "Interview",
+        "procedure": "MOCK: Ask the web team how new scripts are approved and how changes are detected."
+      }
+    ],
+    "evidence_types": ["Records/Reports", "Interview"],
+    "frequency": "Continuous",
+    "applicable_components": ["Payment Page", "Web Application", "Third-Party"],
+    "data_elements_in_scope": ["PAN"],
+    "automation_potential": "Code/Static Analysis",
+    "related_requirements": ["11.6.1"],
+    "guidance": "MOCK: Unauthorized or tampered scripts can skim card data entered by customers.",
+    "keywords": ["payment page scripts", "csp", "sri", "inventory", "web application security"],
+    "saq_applicability": ["SAQ-A-EP", "SAQ-D"]
+  }
+]
