@@ -32,8 +32,9 @@ mkdir -p deploy/models deploy/pci-dss
 hf download itssaeedyari/grounded-compliance-mistral-7b-GGUF grounded-compliance-mistral-7b-q4_k_m.gguf --local-dir deploy/models
 # Tier 2: the AWQ model, in the folder name the compose file expects
 hf download itssaeedyari/grounded-compliance-mistral-7b-AWQ --local-dir deploy/models/awq_4bit
-# Optional: your PCI DSS dataset, built with pci-dss-mcp-build from your licensed copy of the standard
-cp /path/to/pci_dss_v4_0_1.json deploy/pci-dss/
+# Optional: your PCI DSS dataset folder, built with pci-dss-mcp-build from your licensed copy of the standard.
+# Copy all of it: the search needs embeddings.npy, embeddings.meta.json and models/ next to the JSON file.
+cp -r ~/pci-dss/. deploy/pci-dss/
 
 docker compose -f deploy/docker-compose.yml --profile cpu up -d --build    # or --profile gpu
 curl -s localhost:8080/healthz
@@ -45,7 +46,7 @@ curl -s localhost:8080/healthz
 | `GGUF_FILE` | `grounded-compliance-mistral-7b-q4_k_m.gguf` | GGUF file for `--profile cpu` |
 | `VLLM_MODEL_DIR` | `awq_4bit` | Model folder inside `MODELS_DIR` for `--profile gpu`; a merged BF16 folder works too |
 | `VLLM_TAG` | `v0.34.0` | vLLM image tag |
-| `PCI_DSS_DIR` | `./pci-dss` | Folder with `pci_dss_v4_0_1.json` |
+| `PCI_DSS_DIR` | `./pci-dss` | Folder with `pci_dss_v4_0_1.json` and its embedding files |
 
 The `--profile gpu` service needs the NVIDIA driver and the
 [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
@@ -69,7 +70,7 @@ The `llama.cpp:server` image tag floats. Pin it to a digest for production.
 
 ```bash
 pip install "grounded-compliance-llm[serve] @ git+https://github.com/itssaeedyari/grounded-compliance-llm"
-export PCI_DSS_DATA_PATH=/path/to/pci_dss_v4_0_1.json     # optional
+export PCI_DSS_DATA_PATH=~/pci-dss/pci_dss_v4_0_1.json    # optional; keep the embedding files next to it
 llama-server -m grounded-compliance-mistral-7b-q4_k_m.gguf --jinja -c 8192 --temp 0 --port 8000 &
 grounded-compliance serve --llm http://localhost:8000/v1 --port 8080
 ```
