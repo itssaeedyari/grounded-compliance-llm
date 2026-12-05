@@ -87,6 +87,16 @@ def test_evaluation_catches_a_hallucinating_model(small_dataset, monkeypatch, tm
     assert json.loads(out.read_text())["metrics"]["hallucination_rate"] == 1.0
 
 
+def test_a_failed_request_is_one_unfinished_case():
+    import httpx
+
+    async def down(messages):
+        raise httpx.ConnectError("connection refused")
+    row = asyncio.run(evaluate.score_case(down, {"id": "x", "question": "CSRF?"}, 3))
+    assert not row["finished"] and row["answer"].startswith(evaluate.REQUEST_FAILED)
+    assert "unfinished" in evaluate.problems(row) and evaluate.summarize([row])["finished_rate"] == 0.0
+
+
 def test_audit_api(monkeypatch):
     from fastapi.testclient import TestClient
     monkeypatch.setattr(orchestrator, "http_llm", lambda *a, **k: scripted(

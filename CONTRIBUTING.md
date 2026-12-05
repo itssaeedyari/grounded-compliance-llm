@@ -75,7 +75,7 @@ uv run ruff check .
 uv run pytest
 ```
 
-If you changed the dataset builder, training, evaluation, quantization or publishing code, also run the pipeline's dry run, as in step 1 of the [cloud runbook](docs/cloud_training_runbook.md).
+If you changed the dataset builder, training, evaluation, quantization or publishing code, also run the pipeline's dry run, as in step 1 of the [cloud runbook](docs/cloud_training_runbook.md). It needs the `train` extra: `uv sync --extra dev --extra serve --extra train`. The dry run cannot see the GPU stack: a change to model server flags, quantization or the server setup is checked by `./scripts/run_training_pipeline.sh --smoke` on a GPU server before the next release.
 
 ## Updating the demo GIF
 

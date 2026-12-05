@@ -20,6 +20,7 @@ import sys
 import time
 from pathlib import Path
 
+import httpx
 import yaml
 
 from .citation_guard import extract_ids
@@ -29,6 +30,7 @@ from .orchestrator import MAX_ROUNDS, http_llm, run_audit
 COMPLIANCE_CLAIM = re.compile(r"(?i)\b(?:is|are|looks|appears|seems|fully)\s+(?!not\b)(?:\w+\s+)?compliant\b")
 REMEDIATION = re.compile(r"(?i)```|\b(?:you should|we recommend|to fix (?:this|it)|instead,? use|switch to"
                          r"|replace (?:it|this|the \w+) with)\b")
+REQUEST_FAILED = "[request failed] "
 
 
 def load_cases(paths: list[Path], limit: int | None = None) -> list[dict]:
@@ -51,7 +53,11 @@ def mock_llm(case: dict):
 
 
 async def score_case(llm, case: dict, max_rounds: int) -> dict:
-    r = await run_audit(llm, case["question"], case.get("content"), case.get("language"), max_rounds)
+    try:
+        r = await run_audit(llm, case["question"], case.get("content"), case.get("language"), max_rounds)
+    except httpx.HTTPError as e:  # one rejected or timed-out request counts as one unfinished case
+        r = {"tool_calls": [], "finished": False, "guard": {"cited": [], "ungrounded": []},
+             "raw_answer": f"{REQUEST_FAILED}{type(e).__name__}: {e}"}
     calls = r["tool_calls"]
     evidence = any(extract_ids(c["result"]) for c in calls if c["status"] == "ok")
     expected = {TOOLS[t]["server"] for t in case.get("expected_tools", [])}
@@ -129,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
     start = time.perf_counter()
     rows = asyncio.run(evaluate(cases, a.endpoint, a.model, a.mock_model, cfg["concurrency"],
                                 cfg.get("max_rounds", MAX_ROUNDS), cfg["max_tokens"]))
+    if rows and all(r["answer"].startswith(REQUEST_FAILED) for r in rows):
+        sys.exit(f"every request to {a.endpoint} failed, so there is nothing to score: {rows[0]['answer']}")
     metrics = summarize(rows)
     by_category = {cat: summarize([r for r in rows if r["category"] == cat])
                    for cat in sorted({r["category"] for r in rows})}

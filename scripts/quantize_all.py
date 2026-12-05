@@ -63,7 +63,7 @@ def gguf(merged: Path, out: Path, name: str, dry: bool) -> None:
         f16.unlink()  # 14.5 GB intermediate; the 200 GB disk needs the room
 
 
-def awq(merged: Path, out: Path, calibration: Path) -> None:
+def awq(merged: Path, out: Path, calibration: Path, samples: int) -> None:
     from datasets import Dataset
     from llmcompressor import oneshot
     from llmcompressor.modifiers.awq import AWQModifier
@@ -74,8 +74,8 @@ def awq(merged: Path, out: Path, calibration: Path) -> None:
     tokenizer = AutoTokenizer.from_pretrained(merged)
     model = AutoModelForCausalLM.from_pretrained(merged, dtype="auto")
     # Calibrate on the model's own traffic: tool calls, compact JSON results and grounded answers.
-    rows, _ = load_split(calibration, tokenizer, max_len=2048, limit=CALIBRATION_SAMPLES * 2)
-    ds = Dataset.from_list([{k: r[k] for k in ("input_ids", "attention_mask")} for r in rows[:CALIBRATION_SAMPLES]])
+    rows, _ = load_split(calibration, tokenizer, max_len=2048, limit=samples * 2)
+    ds = Dataset.from_list([{k: r[k] for k in ("input_ids", "attention_mask")} for r in rows[:samples]])
     oneshot(model=model, dataset=ds, max_seq_length=2048, num_calibration_samples=len(ds),
             recipe=[AWQModifier(ignore=["lm_head"], scheme="W4A16_ASYM", targets=["Linear"])])
     model.save_pretrained(out, save_compressed=True)
@@ -88,6 +88,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--adapter", type=Path, default=Path("artifacts/lora_adapter"))
     p.add_argument("--out", type=Path, default=Path("artifacts"))
     p.add_argument("--calibration", type=Path, default=Path("data/processed/train.jsonl"))
+    p.add_argument("--calibration-samples", type=int, default=CALIBRATION_SAMPLES)
     p.add_argument("--steps", nargs="+", choices=["merge", "gguf", "awq"], default=["merge", "gguf", "awq"])
     p.add_argument("--dry-run", action="store_true")
     a = p.parse_args(argv)
@@ -115,7 +116,7 @@ def main(argv: list[str] | None = None) -> None:
         gguf(merged, gguf_dir, name, dry=False)
     if "awq" in a.steps:
         shutil.rmtree(awq_dir, ignore_errors=True)
-        awq(merged, awq_dir, a.calibration)
+        awq(merged, awq_dir, a.calibration, a.calibration_samples)
 
 
 if __name__ == "__main__":

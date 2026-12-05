@@ -28,6 +28,15 @@ EVALS = [("eval_baseline.json", "Base model + same prompt and tools"), ("eval_bf
 METRICS = ["tool_call_validity", "tool_selection_accuracy", "grounded_id_precision", "hallucination_rate",
            "abstention_accuracy", "compliance_claim_rate"]
 START, END = "<!-- eval:start -->", "<!-- eval:end -->"
+GATED = {"lora_adapter": "eval_bf16.json", "merged_bf16": "eval_merged.json", "awq_4bit": "eval_awq.json"}
+
+
+def ungated(artifacts: Path) -> list[str]:
+    """Model files on disk without a passing gate report of their own: these must not be published."""
+    need = {d: report for d, report in GATED.items() if (artifacts / d).exists()}
+    need |= {f"gguf/{g.name}": f"eval_{g.stem.rsplit('-', 1)[-1]}.json" for g in (artifacts / "gguf").glob("*.gguf")}
+    return [f"{what} ({report})" for what, report in sorted(need.items()) if not (
+        (artifacts / report).exists() and json.loads((artifacts / report).read_text())["gate"]["passed"])]
 
 
 def eval_table(artifacts: Path) -> str:
@@ -116,6 +125,9 @@ def main(argv: list[str] | None = None) -> None:
         print(f"{r}: {len(list(folder.rglob('*.*')))} files, {size / 1e9:.2f} GB staged in {folder}")
     if a.dry_run:
         return
+    if bad := ungated(a.artifacts):
+        raise SystemExit("Not published: no passing gate report for " + ", ".join(bad) + ". Run the pipeline's "
+                         "evaluation for these files, or remove a file you do not want to publish.")
     from huggingface_hub import HfApi
     token = os.environ.get("HF_TOKEN")
     if not token:

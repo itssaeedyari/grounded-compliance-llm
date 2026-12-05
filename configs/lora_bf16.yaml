@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
-# BF16 LoRA fine-tuning. Hardware-neutral: per_device_train_batch_size is the one setting to change per GPU.
-#   141 GB (H200) or 96 GB card: 8      48-80 GB: 4      24 GB: 1 with gradient_checkpointing: true
+# BF16 LoRA fine-tuning. Per GPU, change per_device_train_batch_size and gradient_accumulation_steps together, so
+# their product, the effective batch, stays 16:
+#   80 GB or more (H200, H100, A100 80 GB): 8 x 2      48 GB: 4 x 4      24 GB: 1 x 16
 base_model: mistralai/Mistral-7B-Instruct-v0.3   # Apache-2.0, ungated; its chat template has native tool calling
 seed: 42
 max_seq_len: 6144          # the longest traces (a full jurisdiction profile) are about 4,500 tokens with the tool list
@@ -21,7 +22,10 @@ train:
   weight_decay: 0.0
   per_device_train_batch_size: 8
   gradient_accumulation_steps: 2   # effective batch 16
-  gradient_checkpointing: false
+  # The first batch is 8 rows padded to the longest trace, about 40,000 tokens. Without checkpointing a 7B model keeps
+  # about 5 MB of activations per token for the backward pass (about 200 GB); with it, about 1 MB. Estimates: the
+  # pipeline's --smoke run measures it on the server. Checkpointing costs about a third more compute.
+  gradient_checkpointing: true
 
 hub:
   repo: itssaeedyari/grounded-compliance-mistral-7b   # -LoRA, -AWQ and -GGUF repos are derived from this name

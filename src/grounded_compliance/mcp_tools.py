@@ -2,8 +2,9 @@
 """The model-facing tool list and in-process calls to the three MCP servers.
 
 The dataset builder, the evaluator and the audit API all call tools through call_tool, so the model sees the same
-tool results in training as at runtime. The model sees 12 of the servers' 27 tools, with short descriptions
-(assets/tools.json): the full definitions take about 8,600 tokens, more than a laptop can prefill quickly."""
+tool results in training as at runtime. PCI DSS lookup results are reduced to requirement IDs there. The model sees
+12 of the servers' 27 tools, with short descriptions (assets/tools.json): the full definitions take about 8,600
+tokens, more than a laptop can prefill quickly."""
 
 import importlib
 import json
@@ -11,6 +12,8 @@ from functools import cache
 from importlib.resources import files
 
 from mcp.server.mcpserver.exceptions import ToolError
+
+from .citation_guard import CANONICAL
 
 SERVERS = {"asvs": "asvs_mcp.server", "pci": "pci_dss_mcp.server", "privacy": "privacy_mcp.server"}
 ASSETS = files("grounded_compliance") / "assets"
@@ -59,6 +62,21 @@ def compact(text: str) -> str:
         return text
 
 
+def strip_pci_text(text: str) -> str:
+    """Drop every string of more than three words that is not a canonical ID: requirement titles and text from the
+    licensed PCI DSS dataset. IDs, scores, counts and short enums stay."""
+    def keep(v) -> bool:
+        return not (isinstance(v, str) and len(v.split()) > 3 and not CANONICAL.match(v))
+
+    def clean(x):
+        if isinstance(x, dict):
+            return {k: clean(v) for k, v in x.items() if keep(v)}
+        if isinstance(x, list):
+            return [clean(v) for v in x if keep(v)]
+        return x
+    return json.dumps(clean(json.loads(text)), ensure_ascii=False, separators=(",", ":"))
+
+
 async def call_tool(name: str, args, content: str | None = None) -> tuple[str, str]:
     """Run one model tool call. Returns (result text, status): status is "ok", "error" (the tool ran and failed,
     e.g. an unknown requirement ID or no PCI DSS dataset) or "invalid" (the model's call was malformed).
@@ -78,4 +96,9 @@ async def call_tool(name: str, args, content: str | None = None) -> tuple[str, s
     except ToolError as e:
         return str(e), "error"
     text = "".join(getattr(c, "text", "") for c in result.content)
-    return (text, "error") if result.is_error else (compact(text), "ok")
+    if result.is_error:
+        return text, "error"
+    text = compact(text)
+    # PCI DSS lookups give the model IDs only, in training and at runtime alike: the licensed wording cannot reach
+    # an answer, an evaluation report or a log.
+    return (strip_pci_text(text) if tool["server"] == "pci" and not inject else text), "ok"
