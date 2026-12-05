@@ -47,7 +47,19 @@ curl -s localhost:8080/healthz
 | `VLLM_TAG` | `v0.34.0` | vLLM image tag |
 | `PCI_DSS_DIR` | `./pci-dss` | Folder with `pci_dss_v4_0_1.json` |
 
-The `--profile gpu` service needs the NVIDIA Container Toolkit. The audit API container is read-only, runs as a
+The `--profile gpu` service needs the NVIDIA driver and the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+On a server set up with `scripts/cloud_bootstrap.sh`, NVIDIA's apt repository is usually there already (the
+bootstrap adds it with the CUDA toolkit); if apt cannot find the package, follow that guide.
+
+```bash
+curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker $USER    # then log in again
+sudo apt-get install -y nvidia-container-toolkit
+sudo nvidia-ctk runtime configure --runtime=docker && sudo systemctl restart docker
+docker run --rm --gpus all ubuntu nvidia-smi                                   # shows the GPU
+```
+
+The audit API container is read-only, runs as a
 non-root user with no capabilities, is limited to 512 MB and is published on 127.0.0.1 only. Put a reverse proxy with
 authentication in front of it before you expose it to other machines: the API has no authentication of its own.
 
